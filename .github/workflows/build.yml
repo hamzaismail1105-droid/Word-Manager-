@@ -1,0 +1,45 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Unpack the project ZIP
+        run: |
+          shopt -s nullglob nocaseglob
+          zips=(Hamza*Office*.zip)
+          if [ ${#zips[@]} -gt 1 ]; then
+            echo "::error::Several project ZIPs found. Delete the old ones: ${zips[*]}"
+            exit 1
+          fi
+          if [ ${#zips[@]} -eq 1 ]; then unzip -q -o "${zips[0]}"; fi
+          if [ ! -f HamzaOffice/settings.gradle.kts ]; then
+            echo "::error::Project ZIP not found. Upload Hamza_Office_Android_Project.zip to the main page."
+            echo "Files in this repository:"
+            ls -A
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.11.1
+          cache-disabled: true
+
+      - name: Test and build
+        run: gradle -p HamzaOffice :app:testDebugUnitTest :app:assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HamzaOffice-APK
+          path: HamzaOffice/app/build/outputs/apk/debug/app-debug.apk
